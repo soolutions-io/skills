@@ -42,8 +42,8 @@ comandi della CLI in produzione.
 ## Sicurezza
 
 - Qui non ci sono credenziali, e non ce ne saranno: il token è personale, si crea
-  dal portale e resta sul tuo computer (`portal configure`). Ogni pull request passa
-  una scansione automatica dei segreti.
+  dal portale e resta sul tuo computer (`portal configure`). Ogni push passa
+  una scansione dei segreti (gitleaks, hook `pre-push`).
 - Cosa puoi vedere e fare lo decidono il tuo account e i suoi permessi sul portale,
   non le skill: una skill spiega a Claude come usare la CLI, non apre accessi.
 - Una vulnerabilità? Scrivici, non aprire una issue pubblica: vedi [SECURITY.md](SECURITY.md).
@@ -59,5 +59,15 @@ python3 scripts/sync_from_portal.py          # scarica, verifica gli sha256, agg
 python3 scripts/lint.py                      # struttura, frontmatter, niente segreti né path assoluti
 ```
 
-La CI (`validate`) ripete il lint, cerca segreti con gitleaks e segnala se il
-repository è rimasto indietro rispetto al portale. `portal-setup` invece vive qui.
+Niente CI nel cloud (GitHub Actions vietate): i controlli girano in locale. Una
+volta per clone:
+
+```bash
+git config core.hooksPath .githooks          # attiva l'hook pre-push
+```
+
+L'hook `.githooks/pre-push` blocca il push se fallisce `scripts/lint.py` o se
+gitleaks trova un segreto in tutta la storia (serve `gitleaks`, su macOS
+`brew install gitleaks`). Per sapere se il repository è rimasto indietro rispetto
+al portale: `python3 scripts/sync_from_portal.py --check`. `portal-setup` invece
+vive qui.

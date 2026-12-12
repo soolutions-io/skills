@@ -1,0 +1,25 @@
+#!/bin/bash
+# Local checks before every push (there is no cloud CI): the same two checks the
+# old "validate" workflow ran as required jobs.
+#   lint    - python3 scripts/lint.py (marketplace structure, frontmatter, no secrets or absolute paths)
+#   secrets - gitleaks over the whole git history
+# Enable once per clone: git config core.hooksPath .githooks
+set -u
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+echo "pre-push: lint" >&2
+if ! python3 scripts/lint.py >&2; then
+  echo "pre-push: BLOCKED, scripts/lint.py failed." >&2
+  exit 1
+fi
+
+echo "pre-push: secrets (gitleaks, full history)" >&2
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-push: BLOCKED, gitleaks is not installed (macOS: brew install gitleaks)." >&2
+  exit 1
+fi
+if ! gitleaks git . --redact --no-banner --exit-code 1 >&2; then
+  echo "pre-push: BLOCKED, gitleaks found a secret (see above)." >&2
+  exit 1
+fi
+echo "pre-push: ok" >&2
